@@ -3,6 +3,11 @@
 (add-to-list 'load-path (expand-file-name "settings" user-emacs-directory))
 (add-to-list 'custom-theme-load-path (expand-file-name "themes" user-emacs-directory))
 
+(when (display-graphic-p)
+  (when (boundp 'pgtk-wait-for-event-timeout)
+    (setq pgtk-wait-for-event-timeout 0.001
+          pgtk-use-im-context nil)))
+
 ;; Load a default theme, to avoid non themed emacs when errors or first setup
 (load-theme 'noctalia t)
 
@@ -1116,7 +1121,10 @@ The DWIM behaviour of this command is as follows:
   (require 'markdown-ts-mode-x))
 
 (use-package markdown-mode :ensure t
-  :if (< emacs-major-version 31))
+  :if (< emacs-major-version 31)
+  :mode ("\\.md\\'" "\\.mdx\\'" "\\.markdown\\'"))
+
+(use-package csv-mode :ensure t)
 
 (use-package mark-graf :ensure t)
 
@@ -1146,6 +1154,10 @@ The DWIM behaviour of this command is as follows:
 (use-package flycheck
   :if (rock/feature-p "lsp")
   :ensure t
+  :setopt (flycheck-textlint-config (expand-file-name "~/.textlintrc.json"))
+  :config
+  ;; /usr/bin/textlint only resolves rules from NODE_PATH; they live in mise's global npm root.
+  (setenv "NODE_PATH" (expand-file-name "~/.local/share/mise/installs/node/26.4.0/lib/node_modules"))
   :init (global-flycheck-mode))
 
 (use-package mise
@@ -1200,6 +1212,16 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
   :ensure nil
   :after ghostel
   :hook (elpaca-after-init . ghostel-comint-global-mode))
+
+(use-package consult-ghostel
+  :ensure t
+  :hook (elpaca-after-init . consult-ghostel-mode)
+  :after (consult ghostel)
+  :bind (("M-s m" . consult-ghostel)
+         :map project-prefix-map
+         ("m" . consult-ghostel-project)
+         :map ghostel-semi-char-mode-map
+         ("C-c h" . consult-ghostel-history)))
 
 (use-package comment-dwim-2
   :bind
@@ -1276,9 +1298,14 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
   (xclip-mode 1))
 
 (use-package olivetti
+  :ensure t
   :hook ((markdown-mode org-mode text-mode) . olivetti-mode)
   :custom
-  (olivetti-body-width 90))
+  (olivetti-body-width 140))
+
+(use-package valign
+  :ensure t
+  :hook ((markdown-mode org-mode) . valign-mode))
 
 ;; (use-package shipit
 ;;   :ensure (:host github :repo "Daskeladden/shipit" :files ("lisp/*.el"))
