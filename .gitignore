@@ -68,3 +68,7 @@ flycheck_*
 .org-generic-id-locations
 /.env
 PLAN*.md
+
+# Machine-local org extras
+/settings/org-local.el
+org-roam.db

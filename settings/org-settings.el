@@ -35,14 +35,10 @@
           ((> ra rb) +1))))
 
 (defun rock/org-ticket-feature-name (_item)
-  "Return the feature node's title, plus its own ADO ids when it has any.
+  "Return the feature node's title.
 Called by org-super-agenda auto-groups with the item's buffer current."
-  (let ((title (or (cadr (assoc "TITLE" (org-collect-keywords '("TITLE"))))
-                   "Unfiled"))
-        (ado (org-entry-get (point-min) "ADO")))
-    (if (and ado (not (string-empty-p ado)))
-        (format "%s  [ADO %s]" title ado)
-      title)))
+  (or (cadr (assoc "TITLE" (org-collect-keywords '("TITLE"))))
+      "Unfiled"))
 
 (defun rock/org-feature-file-mtime (file)
   "Return FILE's last-modified time, or the epoch when it has none."
@@ -93,15 +89,6 @@ only feature files instead of every roam note."
   (seq-filter #'rock/org-agent-feature-file-p
               (directory-files-recursively org-roam-directory "\\.org\\'")))
 
-(defun rock/org-ticket-ado-prefix ()
-  "Agenda prefix cell showing the ticket's *own* ADO ids.
-Inherited feature-level ids are deliberately omitted: they are stated
-once in the group header instead of repeated on every line."
-  (let ((ado (org-entry-get nil "ADO")))
-    (if (and ado (not (string-empty-p ado)))
-        (format "ADO#%s" ado)
-      "")))
-
 ;; Closing a ticket by hand should free whatever it blocked, exactly as
 ;; `org-ticket done' does from the CLI. The tracker backend ships with the
 ;; skill and is deliberately never loaded from init.el, so load it on demand
@@ -122,21 +109,6 @@ Cheap file-tag test first, so ordinary org files never load the backend."
           (org-tracker-unblock-dependents))
       (error (message "org-tracker: auto-unblock failed (%s)"
                       (error-message-string err))))))
-
-;; Azure DevOps work items are referenced by bare id; this makes
-;; [[ado:31819]] clickable anywhere in org.
-(defvar rock/org-ado-url-format
-  "https://dev.azure.com/example/project/_workitems/edit/%s"
-  "URL template for `ado:' links, taking the work item id.")
-
-(defun rock/org-ado-url (id)
-  "Return the Azure DevOps URL for work item ID.
-Pure: builds the string and opens nothing, so it is safe to test."
-  (format rock/org-ado-url-format (string-trim id)))
-
-(defun rock/org-ado-open (id &optional _arg)
-  "Open Azure DevOps work item ID in a browser."
-  (browse-url (rock/org-ado-url id)))
 
 (defun rock/todo-bg-face (color)
   (let ((dark-p (member color '("purple" "magenta" "forest green"))))
@@ -199,16 +171,6 @@ Pure: builds the string and opens nothing, so it is safe to test."
   ;; (org-priority-default 4)
 
   (org-tag-alist '((:startgroup . nil)
-                   ;; Projects
-                   ("auth" . ?a)
-                   ("custom_fields" . ?c)
-                   ("improvements" . ?i)
-                   ("bugfix" . ?f)
-                   ("bff" . ?b)
-                   (:endgroup . nil)
-                   ;; Type
-                   (:startgroup . nil)
-                   ("@project" . ?t)
                    ("@ex_gram" . ?e)
                    ("@personal" . ?p)
                    ("@graphql_query" . ?g)
@@ -223,10 +185,8 @@ Pure: builds the string and opens nothing, so it is safe to test."
 
   ;; http://www.farseer.cn/tweak/2014/11/10/org-your-notes/
   (org-calendar-file-personal (file-name-concat org-directory "roam/calendars/personal.org"))
-  (org-calendar-file-work (file-name-concat org-directory "roam/calendars/work.org"))
   (org-default-notes-file (file-name-concat org-directory "roam/capture/notes.org"))
   (org-agenda-files `(,org-calendar-file-personal
-                      ,org-calendar-file-work
                       ,(file-name-concat org-directory "roam/capture/todos.org")))
 
   (org-log-done 'time)
@@ -241,18 +201,6 @@ Pure: builds the string and opens nothing, so it is safe to test."
                                 ("d" "TODOs closed" ((tags "TODO=\"DONE\"&CLOSED>=\"<-1w>\""))
                                  ((org-agenda-cmp-user-defined 'org-cmp-closed)
                                   (org-agenda-sorting-strategy '(user-defined-down))))
-                                ("p" "Projects"
-                                 ((todo "" ((org-agenda-overriding-header "Project Projects")
-                                            (org-super-agenda-groups
-                                             ;; '((:auto-tags t))
-                                             '((:name "Auth" :and (:tag "@project" :tag "auth") :order 1)
-                                               (:name "Custom Fields" :and (:tag "@project" :tag "custom_fields") :order 5)
-                                               (:name "Improvements" :and (:tag "@project" :tag "improvements") :order 10)
-                                               (:name "Bug Fixes" :and (:tag "@project" :tag "bugfix") :order 15)
-                                               (:name "BFF favors" :and (:tag "@project" :tag "bff") :order 20)
-                                               (:name "Other Project projects" :tag "@project" :order 25)
-                                               (:discard (:anything t))
-                                               ))))))
                                 ;; Agent tickets live in org-roam feature
                                 ;; nodes, deliberately outside org-agenda-files
                                 ;; so they never crowd the daily agenda.
@@ -271,10 +219,8 @@ Pure: builds the string and opens nothing, so it is safe to test."
                                               (org-agenda-cmp-user-defined #'rock/org-ticket-cmp)
                                               ;; Drop the filename prefix: the
                                               ;; feature is already the heading.
-                                              ;; Keep a fixed ADO column so the
-                                              ;; keywords still line up.
                                               (org-agenda-prefix-format
-                                               '((tags . "  %-11(rock/org-ticket-ado-prefix) ")))
+                                               '((tags . "  ")))
                                               ;; Hide the tags that are true of
                                               ;; every ticket and say nothing.
                                               (org-agenda-show-inherited-tags nil)
@@ -443,9 +389,6 @@ ARG and ARGS are passed through to `org-roam-node-insert'."
   (require 'org-roam-dailies) ;; Ensure the keymap is available
   (org-roam-db-autosync-mode))
 
-(with-eval-after-load 'org
-  (org-link-set-parameters "ado" :follow #'rock/org-ado-open))
-
 ;; CALENDAR settings
 
 (use-package org-gcal
@@ -459,8 +402,7 @@ ARG and ARGS are passed through to `org-roam-node-insert'."
   :setopt
   (org-gcal-client-id  (efs/lookup-password :host "calendar.google.com" :user "client-id"))
   (org-gcal-client-secret  (efs/lookup-password :host "calendar.google.com" :user "client-secret"))
-  (org-gcal-fetch-file-alist `(("miguelglafuente@gmail.com" . ,org-calendar-file-personal)
-                               ("REDACTED@import.calendar.google.com" . ,org-calendar-file-work)))
+  (org-gcal-fetch-file-alist `(("miguelglafuente@gmail.com" . ,org-calendar-file-personal)))
   (org-gcal-remove-api-cancelled-events t)
 
   (org-gcal-local-timezone "Europe/Madrid")
@@ -607,5 +549,8 @@ ARG and ARGS are passed through to `org-roam-node-insert'."
 ;;   :custom
 ;;   (orgnote-debug-p t)
 ;;   (orgnote-enable-roam-sync-p t))
+
+;; Machine-local org config (work tags, project agendas) kept out of git.
+(load (expand-file-name "settings/org-local.el" user-emacs-directory) t t)
 
 (provide 'org-settings)
